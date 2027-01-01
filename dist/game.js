@@ -16,7 +16,7 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 let state='menu',sceneRef=null,settings={...SETTINGS},soundOn=true,shakeOn=true,toastTimer=0,floatTimer=0,feedTimer=0;
 function applySetting(el,key,value){settings[key]=value;for(let b of el.querySelectorAll('button'))b.classList.toggle('active',String(value)===b.dataset.value||value===b.dataset.mode);if(key==='mode')updateModeSummary()}
 function updateModeSummary(){$('mode-summary-title').textContent=MODES[settings.mode].name;$('mode-summary').textContent=MODES[settings.mode].summary;$('start-role-setting').classList.toggle('hidden',settings.mode==='hunt');setCount(settings.count);renderMatchControls()}
-function renderMatchControls(){$('difficulty-value').textContent=cap(settings.difficulty);$('duration-label').textContent=settings.mode==='hunt'?'Win target':'Round duration';$('duration-value').textContent=settings.mode==='hunt'?settings.pointGoal+' tags':formatDuration(settings.duration);$('starting-value').textContent=cap(settings.starting)}
+function renderMatchControls(){$('difficulty-value').textContent=cap(settings.difficulty);$('duration-label').textContent=settings.mode==='hunt'?'Win target':'Round duration';$('duration-value').textContent=settings.mode==='hunt'?settings.pointGoal+' tags':formatDuration(settings.duration);$('starting-value').textContent=settings.starting==='random'?'Random':settings.mode==='crown'?(settings.starting==='runner'?'Crown holder':'Crown hunter'):settings.mode==='infection'?(settings.starting==='runner'?'Survivor':'Infected'):settings.starting==='chaser'?'IT':'Runner'}
 function cycleValue(items,current,step){let i=items.indexOf(current);return items[(Math.max(0,i)+step+items.length)%items.length]}
 function bindCycle(id,handler){for(let b of $(id).querySelectorAll('button'))b.onclick=()=>handler(Number(b.dataset.step))}
 updateModeSummary();
@@ -63,7 +63,7 @@ function refreshSound(){ $('soundmenu').textContent='Sound: '+(soundOn?'on':'off
 function toggleSound(){soundOn=!soundOn;AudioMix.toggle(soundOn);refreshSound()}
 refreshSound();$('mute').onclick=toggleSound;$('soundmenu').onclick=toggleSound;
 window.addEventListener('pointerdown',audioStart,{passive:true});window.addEventListener('keydown',audioStart,{passive:true});
-function showToast(t){$('toast').classList.remove('counting');$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),880)}
+function showToast(t,detail='',ms=1550){$('toast').classList.remove('counting');$('toast-main').textContent=t;$('toast-detail').textContent=detail;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),ms)}
 function floatInfo(t){$('floatinfo').textContent=t;$('floatinfo').classList.add('show');clearTimeout(floatTimer);floatTimer=setTimeout(()=>$('floatinfo').classList.remove('show'),1200)}
 function feed(t){$('eventfeed').textContent=t;$('eventfeed').classList.add('show');clearTimeout(feedTimer);feedTimer=setTimeout(()=>$('eventfeed').classList.remove('show'),2600)}
 function showModal(html){$('dialog').innerHTML=html;$('modal').classList.remove('hidden')}
@@ -75,9 +75,13 @@ $('start').onclick=startGame;$('pause').onclick=pauseGame;
 function pauseGame(){if(state!=='play')return;if(Online.inMatch){state='paused';clearInput();showModal('<div class="series">Online match</div><h2>Take a breath.</h2><p>The match continues while this menu is open.</p><button class="launch" id="resume">Resume match</button><button class="smallbtn" id="home">Leave room</button>');$('resume').onclick=resumeGame;$('home').onclick=()=>Online.leave();return;}state='paused';clearInput();showModal('<div class="series">Round paused</div><h2>Take a breath.</h2><p>The cavern is waiting.</p><button class="launch" id="resume">Resume match</button><button class="smallbtn" id="restart">Restart match</button><button class="smallbtn" id="home">Match setup</button>');$('resume').onclick=resumeGame;$('restart').onclick=startGame;$('home').onclick=showMenu}
 function resumeGame(){state='play';clearInput();hideModal();audioStart()}
 let helpFrom='menu';
-function showHelp(){helpFrom=state;state='help';showModal('<div class="series">Field guide</div><h2>How to play</h2><div class="guide"><div><b>WASD / arrows · Move</b>Accelerate and slide around cave walls.</div><div><b>Space · Jump</b>Clear low stones and streams. Costs 15 stamina.</div><div><b>Shift · Dive</b>Burst forward but recover briefly. Costs 32 stamina.</div><div><b>Wind and water</b>Follow tunnel arrows to move faster. Water is slow; look for bridges.</div><div><b>Tag and dodge</b>Tag someone to get a short speed boost and immunity. Near misses give a 1.4-second speed boost and restore 20 stamina.</div><div><b>Minimap</b>You are a filled dot. Assigned targets are hollow rings. Infection teammates are tiny dots.</div><div><b>Classic points</b>Earn points by staying near chasers while running. Tags change your role but do not award points. Being tagged costs 2 points.</div><div><b>Hunt</b>Tag only your assigned target. Each successful tag reshuffles the whole arena and awards one point. First to the selected score wins.</div></div><button class="launch" id="closehelp">Back</button>');$('closehelp').onclick=closeHelp;}
-function closeHelp(){state=helpFrom;hideModal()}
-$('help').onclick=showHelp;
+function showHelp(){
+ helpFrom=state;state='help';clearInput();
+ let how=helpFrom==='play'&&sceneRef?'<div class="guide"><div style="grid-column:1/-1"><b>'+MODES[sceneRef.config.mode].name+' · '+sceneRef.roleInfo().title+'</b>'+MODES[sceneRef.config.mode].summary+'<br><br>'+sceneRef.roleInfo().action+'</div></div>':'';
+ showModal('<div class="series">Field guide</div><h2>How to play</h2>'+(helpFrom==='play'&&Online.inMatch?'<p>The online match continues while this guide is open.</p>':'')+how+'<div class="guide"><div><b>WASD / arrows · Move</b>Move around the cave. Walk into an eligible target to tag automatically.</div><div><b>Space · Jump</b>Jump over low stones and water. Costs 15 stamina.</div><div><b>Shift · Dive</b>Burst forward in your movement direction. Costs 32 stamina; brief recovery afterward.</div><div><b>Follow the markers</b>The small gold arrow points to your nearest eligible target. Gold dots on the minimap show all targets. Red IT labels identify chasers. Your own label always says YOU.</div><div><b>Classic</b>As a runner, stay near a chaser to earn points. Getting tagged costs 2 points. While IT, tag a runner to pass it; you earn no proximity points as IT.</div><div><b>Hunt</b>Follow your gold target marker. Tag your assigned target to score and reshuffle. Someone else is hunting you; their identity is hidden.</div><div><b>Infection</b>Survive until the timer ends. If infected, join the chasers and turn the remaining survivors.</div><div><b>Crown &amp; Hot potato</b>In Crown, steal the crown by tagging its holder, then keep it. In Hot potato, pass IT before the timer hits zero.</div><div><b>Water &amp; wind</b>Water slows you dramatically; use jump or a bridge. Move with wind currents to speed up.</div><div><b>Near misses &amp; immunity</b>Dodging a tag at close range briefly boosts speed and restores stamina. After a successful tag, the tagger is briefly immune.</div></div><button class="launch" id="closehelp">'+(helpFrom==='play'?'Resume match':'Back')+'</button>');$('closehelp').onclick=closeHelp;
+}
+function closeHelp(){state=helpFrom;clearInput();hideModal()}
+$('help').onclick=showHelp;$('gamehelp').onclick=()=>{if(state==='play')showHelp()};
 function finish(scene){state='ended';let p=scene.players,mode=scene.config.mode,rows=p.slice(),title='',caption='',scoreLabel='Points',score=q=>q.points.toFixed(1);
  if(mode==='classic'){rows.sort((a,b)=>b.points-a.points||a.chase-b.chase);title=rows[0].id===0?'You win.':rows[0].name+' wins.';caption='Only time spent near a chaser earns points.'}
  if(mode==='hunt'){rows.sort((a,b)=>b.points-a.points);title=rows[0].id===0?'You win the hunt.':rows[0].name+' wins the hunt.';caption='First to '+scene.config.pointGoal+' assigned tags wins.';score=q=>String(q.points)}
@@ -91,15 +95,16 @@ let mapBase=null;
 function setupMinimap(){
  const canvas=$('minimap');mapBase=document.createElement('canvas');mapBase.width=canvas.width;mapBase.height=canvas.height;let c=mapBase.getContext('2d');c.fillStyle='#151e21';c.fillRect(0,0,mapBase.width,mapBase.height);c.save();let scale=Math.min(mapBase.width/W,mapBase.height/H);c.translate((mapBase.width-W*scale)/2,(mapBase.height-H*scale)/2);c.scale(scale,scale);let fp=mapPath();c.fillStyle='#56645e';c.fill(fp,'evenodd');c.strokeStyle='#85948b';c.lineWidth=9;c.stroke(fp);c.clip(fp,'evenodd');for(let river of creeks)line(c,river.p,'#718d9b',river.w*1.4);for(let b of bridges)line(c,[b.a,b.b],'#a0a598',b.w*1.2);c.restore();
 }
+const ROLE_COLORS={it:0xff7774,runner:0x70e6d0,hunt:0xffd477,crown:0xffd477,target:0xffd477};
 function drawMinimap(scene){
  const canvas=$('minimap'),c=canvas.getContext('2d');if(!mapBase)return;c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(mapBase,0,0);let you=scene.players[0],targets=scene.onlineActive?scene.players.filter(p=>p.netMarker==='target'):scene.targetsFor(you),mode=scene.config.mode,allies=scene.onlineActive?scene.players.filter(p=>p.netMarker==='ally'):mode==='infection'&&you.infected?scene.players.filter(p=>p!==you&&p.infected):[];
  let scale=Math.min(canvas.width/W,canvas.height/H),point=p=>({x:p.x*scale+(canvas.width-W*scale)/2,y:p.y*scale+(canvas.height-H*scale)/2});
  // Only the assigned prey is shown in Hunt; never reveal the player hunting you.
  if((mode==='classic'||mode==='crown')&&scene.isHunter(you)){for(let p of scene.players.filter(p=>scene.onlineActive?p.netMarker==='teammate':p!==you&&scene.isHunter(p))){let q=point(p);c.fillStyle='#acb4ad';c.beginPath();c.arc(q.x,q.y,1.8,0,Math.PI*2);c.fill()}}
  for(let p of allies){let q=point(p);c.fillStyle=p.c.hex;c.beginPath();c.arc(q.x,q.y,1.5,0,Math.PI*2);c.fill()}
- for(let p of targets){let q=point(p);c.strokeStyle='#182322';c.lineWidth=4;c.beginPath();c.arc(q.x,q.y,4.0,0,Math.PI*2);c.stroke();c.strokeStyle=p.c.hex;c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,4.0,0,Math.PI*2);c.stroke()}
- let q=point(you);c.fillStyle='#182322';c.beginPath();c.arc(q.x,q.y,6.7,0,Math.PI*2);c.fill();c.fillStyle=you.c.hex;c.beginPath();c.arc(q.x,q.y,4.8,0,Math.PI*2);c.fill();c.strokeStyle='#f0eee2';c.lineWidth=1.5;c.stroke();
- $('map-state').textContent=mode==='hunt'?'Assigned target':targets.length?'Targets visible':'Only you';$('targetlegend').classList.toggle('hidden',!targets.length);$('allylegend').classList.toggle('hidden',!allies.length);
+ for(let p of targets){let q=point(p);c.strokeStyle='#182322';c.lineWidth=4;c.beginPath();c.arc(q.x,q.y,4.0,0,Math.PI*2);c.stroke();c.strokeStyle='#ffd477';c.lineWidth=2;c.beginPath();c.arc(q.x,q.y,4.0,0,Math.PI*2);c.stroke()}
+ let q=point(you);c.fillStyle='#182322';c.beginPath();c.arc(q.x,q.y,6.7,0,Math.PI*2);c.fill();c.fillStyle='#70e6d0';c.beginPath();c.arc(q.x,q.y,4.8,0,Math.PI*2);c.fill();c.strokeStyle='#f0eee2';c.lineWidth=1.5;c.stroke();
+ $('map-state').textContent=mode==='hunt'?'Your target':targets.length?'Gold = chase':'Your location';$('targetlegend').classList.toggle('hidden',!targets.length);$('allylegend').classList.toggle('hidden',!allies.length);
 }
 class Cave extends Phaser.Scene{
  constructor(){super('cave')}
@@ -113,9 +118,9 @@ class Cave extends Phaser.Scene{
   if(data.online)Online.attachScene(this,data.online);else if(Online.startWaiting){let pending=Online.startWaiting;Online.startWaiting=null;this.scene.restart({online:pending});return;}else if(data.match)this.reset(data.match);else this.demoReset();$('loading').classList.add('hidden');
  }
  clearPlayers(){for(let p of this.players){p.g?.destroy();p.sprite?.destroy();p.label?.destroy()}this.players=[]}
- createPlayer(id,x,y,palette){let q=drySpawn(x,y),p=player(id,q.x,q.y,palette);p.g=this.add.graphics();p.sprite=this.add.sprite(q.x,q.y,'runner-'+palette.index,'right-idle').setOrigin(.5,SKIN_ORIGIN).setScale(.46);p.label=this.add.text(q.x,q.y,'',{fontFamily:'Arial',fontSize:'9px',fontStyle:'bold',color:'#e5e4d8',stroke:'#283331',strokeThickness:2.4}).setOrigin(.5,1).setDepth(5000);return p}
+ createPlayer(id,x,y,palette){let q=drySpawn(x,y),p=player(id,q.x,q.y,palette);p.g=this.add.graphics();p.sprite=this.add.sprite(q.x,q.y,'runner-'+palette.index,'right-idle').setOrigin(.5,SKIN_ORIGIN).setScale(.46);p.label=this.add.text(q.x,q.y,'',{fontFamily:'Arial',fontSize:'9px',fontStyle:'bold',color:'#e5e4d8',backgroundColor:'#111b20b0',padding:{left:3,right:3,top:1,bottom:1}}).setOrigin(.5,1).setDepth(5000);return p}
  demoReset(){this.onlineActive=false;this.clearPlayers();this.fx=[];this.pairs.clear();this.config={...settings};this.it=1;this.chasers=new Set([1]);this.crown=0;this.countdown=0;let r=rooms[creeks[0]?.room??0]??rooms[0];this.demoRoom=r;this.players=[this.createPlayer(0,r.x-70,r.y+40,PALETTES[settings.color]),this.createPlayer(1,r.x+70,r.y-35,PALETTES[(settings.color+1)%8])];this.anchor.setPosition(r.x-100,r.y);this.cam.stopFollow();this.cam.setZoom(1.38);this.cam.centerOn(r.x-100,r.y);this.cam.startFollow(this.anchor,true,.06,.06);}
- beginCountdown(){clearTimeout(toastTimer);this.countdown=3;this.countShown=0;$('toast').classList.add('counting','show');$('toast').textContent='3';this.countShown=3;fx('count');clearInput();}
+ beginCountdown(){clearTimeout(toastTimer);this.countdown=3;this.countShown=3;$('toast').classList.add('counting','show');$('toast-main').textContent='3';let r=this.roleInfo();$('toast-detail').textContent=r.title+' — '+r.action;fx('count');clearInput();}
  reset(cfg){
   this.onlineActive=false;cfg={...cfg,count:clamp(cfg.count,minimumPlayers(cfg.mode),8)};this.config=cfg;this.remaining=cfg.mode==='hunt'?Infinity:cfg.duration;this.huntWinner=null;this.matchClock=0;this.huntRound=1;this.huntReset=0;this.lastAnchor=-1;this.riskClock=0;
   let cpu=1+Math.floor(Math.random()*(cfg.count-1)),initial=cfg.starting==='chaser'?0:cfg.starting==='runner'?cpu:Math.floor(Math.random()*cfg.count);
@@ -141,21 +146,52 @@ class Cave extends Phaser.Scene{
  trail(p){if(this.replaying)return;for(let i=0;i<4;i++){let x=p.x-p.dirx*(6+i*4)+(Math.random()-.5)*9,y=p.y-p.diry*(6+i*4)+(Math.random()-.5)*9;this.fx.push({x,y,vx:-p.dirx*40,vy:-p.diry*40,z:p.z+3,vz:4,t:.19+Math.random()*.16,max:.35,col:p.c.light,size:1.4+Math.random()*2.3})}}
  human(){let a=(keys.has('KeyD')||keys.has('ArrowRight')||touch.has('right')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')||touch.has('left')?1:0),b=(keys.has('KeyS')||keys.has('ArrowDown')||touch.has('down')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')||touch.has('up')?1:0);return{x:a,y:b,jump:press.has('Space')||press.has('touch:jump'),dive:press.has('ShiftLeft')||press.has('ShiftRight')||press.has('touch:dive')}}
  motionEvent(p,kind){if(this.replaying)return;if(p.id===0){fx(kind);if(kind==='dive'&&shakeOn)this.cam.shake(90,.0011)}else AudioMix.nearby(kind,p,this.players[0])}
- tagEvent(hunter,target){let mode=this.config.mode;
-  if(mode==='hunt'){let won=this.huntWinner!==null;showToast(won?(hunter.id===0?'You win!':hunter.name+' wins!'):(hunter.id===0?'Target tagged!':hunter.name+' tagged '+target.name));feed(won?'First to '+this.config.pointGoal+' tags':'Reshuffling the hunt…')}
-  else feed(hunter.name+' tagged '+target.name);
-  if(hunter.id===0||target.id===0){if(shakeOn)this.cam.shake(140,.004);fx('tag');if(mode==='crown')showToast(hunter.id===0?'Crown claimed':'Crown stolen');else if(mode==='infection')showToast(hunter.id===0?'Infected '+target.name:'You are infected');else if(mode!=='hunt')showToast(hunter.id===0?'Tag! Run!':'You are it!')}else AudioMix.nearby('tag',hunter,this.players[0]);
+ tagEvent(hunter,target){
+  let mode=this.config.mode;
+  if(mode==='hunt'){
+   let won=this.huntWinner!==null;
+   showToast(won?(hunter.id===0?'YOU WIN!':hunter.name+' wins!'):(hunter.id===0?'TARGET TAGGED!':target.id===0?'YOU WERE TAGGED':hunter.name+' scored'),won?'First to '+this.config.pointGoal+' tags':hunter.id===0?'+1 point · New target incoming':'New targets incoming',1200);
+   feed(won?'First to '+this.config.pointGoal+' tags':'Reshuffling the hunt…');
+  }else feed(hunter.name+' tagged '+target.name);
+  if(hunter.id===0||target.id===0){
+   if(shakeOn)this.cam.shake(140,.004);fx('tag');
+   if(mode==='crown')showToast(hunter.id===0?'CROWN CLAIMED':'CROWN STOLEN',hunter.id===0?'Run from the hunters!':'Tag the new crown holder to reclaim it.');
+   else if(mode==='infection')showToast(hunter.id===0?'SURVIVOR INFECTED':'YOU’RE INFECTED',hunter.id===0?'Keep hunting survivors.':'Join the chase. Tag every survivor.');
+   else if(mode!=='hunt')showToast(hunter.id===0?'TAGGED! RUN!':'YOU’RE IT!',hunter.id===0?(mode==='classic'?'Earn points near IT. Don’t get caught.':'Stay away from the new chaser.'):'Touch a runner to pass IT.');
+  }else AudioMix.nearby('tag',hunter,this.players[0]);
+  this.hud();
  }
  nearEvent(p){if(p.id===0){floatInfo('Near miss · Speed boost');fx('near')}}
- hud(){let p=this.players[0],mode=this.config.mode,hunt=this.isHunter(p),role=mode==='hunt'?'HUNTER / RUNNER':mode==='infection'?(p.infected?'INFECTED':'SURVIVOR'):mode==='crown'?(hunt?'HUNTER':'CROWN HOLDER'):hunt?'CHASER':'RUNNER';
-  $('role').textContent=role;$('role').style.color=mode==='hunt'?'#e9e7d9':hunt?'#e3b18e':p.c.hex;
-  $('role-detail').textContent=mode==='hunt'?'Target: '+(this.players[p.targetId]?.name??'—')+' · '+p.points+'/'+this.config.pointGoal+' pts':mode==='classic'?p.points.toFixed(1)+' points · '+p.tags+' tags':mode==='infection'?this.players.filter(q=>q.infected).length+' infected':mode==='crown'?p.crown.toFixed(1)+'s with crown':p.chase.toFixed(1)+'s chasing';
-  $('stamina').style.width=p.stamina+'%';$('stamnum').textContent=Math.floor(p.stamina);$('divebar').style.width=100*(1-clamp(p.cd/1.5,0,1))+'%';$('divenum').textContent=p.cd>.05?p.cd.toFixed(1)+'s':'Ready';
-  let wet=water(p.x,p.y)&&p.z===0;$('buff').classList.toggle('wet',wet);$('water-vignette').classList.toggle('active',wet);$('buff').textContent=wet?'Wading · −87% speed':p.stun>0?'Recovering':p.immune>0?'Immune · '+p.immune.toFixed(1)+'s':p.boost>0?'Speed boost · '+p.boost.toFixed(1)+'s':windAt(p.x,p.y)?'Wind current':p.risk>0?'Close chase · +'+p.risk.toFixed(1)+' pts/s':'';
-  if(mode==='hunt'){$('time').textContent=this.config.pointGoal;$('time-label').innerHTML='TAGS<br>TO WIN';}else{let n=Math.max(0,Math.ceil(this.remaining));$('time').textContent=formatDuration(n);$('time-label').innerHTML='TIME<br>LEFT'}
-  $('objective').textContent=mode==='hunt'?'Hunt '+this.huntRound+' · Tag '+(this.players[p.targetId]?.name??'your target'):MODES[mode].goal;
+ roleInfo(){
+  let p=this.players[0],mode=this.config.mode,hunt=this.isHunter(p),target=this.players[p.targetId],points=p.points.toFixed(1);
+  if(mode==='hunt')return {kind:'hunt',title:'HUNT',action:'Tag '+(target?.name??'your target'),detail:'Hunt '+this.huntRound+' · Someone is hunting you',objective:'Follow the gold arrow. Dodge other players.'};
+  if(mode==='classic')return hunt?{kind:'it',title:'YOU’RE IT!',action:'Touch a runner to pass IT',detail:points+' points · No points while IT',objective:'Follow gold targets to tag a runner.'}:{kind:'runner',title:'RUNNER',action:'Stay near IT and dodge',detail:points+' points'+(p.risk>0?' · +'+p.risk.toFixed(1)+' / sec':' · No points while far away'),objective:p.risk>0?'Scoring! Keep dodging.':'Get close to a chaser to score.'};
+  if(mode==='infection'){let left=this.players.filter(q=>!q.infected).length;return hunt?{kind:'it',title:'INFECTED',action:'Tag the remaining survivors',detail:left+' survivor'+(left===1?'':'s')+' left',objective:'Follow the gold targets to infect.'}:{kind:'runner',title:'SURVIVOR',action:'Stay away from the infected',detail:left+' survivor'+(left===1?'':'s')+' left',objective:'Survive until the timer ends.'};}
+  if(mode==='crown')return hunt?{kind:'it',title:'CROWN HUNTER',action:'Tag '+this.players[this.crown].name+' to steal the crown',detail:p.crown.toFixed(1)+'s with crown',objective:'Follow the gold crown marker.'}:{kind:'crown',title:'CROWN HOLDER',action:'Run! Keep the crown',detail:p.crown.toFixed(1)+'s with crown',objective:'Hold the crown to earn time.'};
+  return hunt?{kind:'it',title:'YOU’RE IT!',action:'Touch a runner to pass IT',detail:'You lose if you are IT at zero',objective:'Pass IT before the buzzer.'}:{kind:'runner',title:'RUNNER',action:'Stay away from IT',detail:'Don’t be IT when time runs out',objective:'Keep escaping until the buzzer.'};
+ }
+ hud(){
+  let p=this.players[0],mode=this.config.mode,r=this.roleInfo(),targets=this.onlineActive?this.players.filter(q=>q.netMarker==='target'):this.targetsFor(p),nearest=targets.slice().sort((a,b)=>dist(p.x,p.y,a.x,a.y)-dist(p.x,p.y,b.x,b.y))[0];
+  let visibleThreat=mode!=='hunt'&&this.huntersFor(p).some(q=>(!this.onlineActive||q.netVisible)&&this.visible(p,q)&&dist(p.x,p.y,q.x,q.y)<135&&direct(p.x,p.y,q.x,q.y,20));
+  $('playui').dataset.role=r.kind;$('playui').dataset.danger=String(visibleThreat);
+  if($('role').textContent!==r.title)$('role').textContent=r.title;
+  $('role-action').textContent=r.action;$('role-detail').textContent=r.detail;$('objective').textContent=r.objective;
+  $('stamina').style.width=p.stamina+'%';$('stamnum').textContent=Math.floor(p.stamina);$('stamtrack').classList.toggle('low',p.stamina<32);
+  let diveReady=p.cd<=0&&p.stun<=0&&p.dive<=0&&p.stamina>=32;
+  $('divebar').style.width=(100*(1-clamp(p.cd/1.5,0,1)))+'%';$('divetrack').classList.toggle('low',!diveReady&&p.stamina<32);
+  $('divenum').textContent=p.dive>0?'Diving':p.stun>0?'Recover':p.cd>.05?p.cd.toFixed(1)+'s':p.stamina<32?'Low stam':diveReady?'Ready':'Wait';
+  let jumpReady=p.z<=0&&p.stun<=0&&p.dive<=0&&p.stamina>=15;$('jumpstate').dataset.ready=String(jumpReady);$('jumpstate').textContent=jumpReady?'Ready':p.stamina<15?'Low stamina':p.stun>0?'Recover':'Airborne';
+  let wet=water(p.x,p.y)&&p.z===0,near=nearest&&dist(p.x,p.y,nearest.x,nearest.y)<95;
+  $('buff').classList.toggle('wet',wet);$('water-vignette').classList.toggle('active',wet);$('buff').dataset.alert=String(!wet&&visibleThreat);
+  $('buff').textContent=wet?'In water — jump or find a bridge':p.stun>0?'Recovering from dive':p.immune>0?'Tag shield · '+p.immune.toFixed(1)+'s':p.tagLock>0?'Tag unlocks in '+p.tagLock.toFixed(1)+'s':visibleThreat?'Chaser close — dodge!':near&&nearest.immune>0?'Target shielded — wait':near?'Target close — touch to tag':p.boost>0?'Speed boost · '+p.boost.toFixed(1)+'s':windAt(p.x,p.y)?'Wind current':p.risk>0?'Scoring proximity points':'';
+  if(mode==='hunt'){$('time').textContent=p.points+'/'+this.config.pointGoal;$('time-label').textContent='YOUR TAGS';}else{let n=Math.max(0,Math.ceil(this.remaining));$('time').textContent=formatDuration(n);$('time-label').textContent='TIME LEFT'}
+  $('timer').classList.toggle('urgent',mode!=='hunt'&&this.remaining<=15);
   let sorted=this.players.slice();if(mode==='classic'||mode==='hunt')sorted.sort((a,b)=>b.points-a.points);if(mode==='crown')sorted.sort((a,b)=>b.crown-a.crown);if(mode==='infection')sorted.sort((a,b)=>(a.infected?1:0)-(b.infected?1:0)||b.survival-a.survival);
-  $('scores').innerHTML=sorted.map(q=>'<div class="leader-row '+(q.id===0?'you':'')+'"><i class="dot" style="background:'+q.c.hex+'"></i><span class="name" style="color:'+q.c.hex+'">'+(q.id===0?'You':q.name)+(mode==='crown'&&q.id===this.crown?' ♕':'')+(mode!=='crown'&&mode!=='hunt'&&this.isHunter(q)?' · IT':'')+'</span><span class="stat">'+(mode==='infection'?(q.infected?'Infected':'Alive'):mode==='hot'?(this.isHunter(q)?'IT':'Safe'):mode==='crown'?q.crown.toFixed(1)+'s':mode==='hunt'?q.points+'/'+this.config.pointGoal:q.points.toFixed(1))+'</span></div>').join('');
+  $('scores').innerHTML=sorted.map(q=>{
+   let badge=mode==='hunt'&&q.id===p.targetId?'<span class="score-role target">TARGET</span>':mode==='crown'&&q.id===this.crown?'<span class="score-role crown">CROWN</span>':mode!=='crown'&&mode!=='hunt'&&this.isHunter(q)?'<span class="score-role">'+(mode==='infection'?'INFECTED':'IT')+'</span>':'';
+   let stat=mode==='infection'?(q.infected?'':'Alive'):mode==='hot'?(this.isHunter(q)?'':'Safe'):mode==='crown'?q.crown.toFixed(1)+'s':mode==='hunt'?q.points+'/'+this.config.pointGoal:q.points.toFixed(1);
+   return '<div class="leader-row '+(q.id===0?'you':'')+'"><i class="dot" style="background:'+q.c.hex+'"></i><span class="name">'+(q.id===0?'You':q.name)+'</span>'+badge+'<span class="stat">'+stat+'</span></div>';
+  }).join('');
   drawMinimap(this);
  }
  drawPlayer(p){if(this.onlineActive&&!p.netVisible){p.g.clear();p.sprite.setVisible(false);p.label.setVisible(false);return}p.sprite.setVisible(true);let g=p.g,s=this.shadows,c=p.c,x=p.x+(p.renderDx||0),y=p.y+(p.renderDy||0),z=p.z,py=y-z,vel=Math.hypot(p.vx,p.vy);g.clear();g.setDepth(102+y+(z>13?25:0));s.fillStyle(0x182122,.36-Math.min(z/240,.19));s.fillEllipse(x+2,y+2,27+z*.1,10+z*.045);
@@ -165,17 +201,24 @@ class Cave extends Phaser.Scene{
   if(z===0&&water(x,y)){g.fillStyle(0x548e95,.59);g.fillEllipse(x,py+1.5,28,9);g.lineStyle(1.2,0xb8e3df,.8);g.strokeEllipse(x,py+2,25+Math.sin(this.clock*7)*3,8);g.lineStyle(.7,0xd6e6d9,.44);g.strokeEllipse(x,py+2,34+Math.sin(this.clock*5)*3,12);}
   if(p.immune>0){g.fillStyle(0xe8dcc0,.6+.25*Math.sin(this.clock*20));g.fillCircle(x+12,py-25,1.9);g.fillCircle(x-11,py-8,1.4)}
   if(p.boost>0){g.fillStyle(0xe5d3ae,.85);g.fillCircle(x-p.dirx*10,py-10,1.9)}
-  let text=p.id===0?'YOU':p.name;if(this.config.mode==='crown'&&p.id===this.crown)text='♕ '+text;
-  p.label.setText(text).setPosition(x,py-43).setVisible(state!=='menu'&&state!=='help');
+  let mode=this.config.mode,you=this.players[0],text=p.id===0?'YOU':p.name,color='#e8efe8',tag='',playing=state!=='menu'&&!(state==='help'&&helpFrom==='menu');
+  if(p.id===0&&playing){let r=this.roleInfo();color='#'+ROLE_COLORS[r.kind].toString(16).padStart(6,'0');tag=mode==='hunt'?'HUNT':mode==='crown'?(r.kind==='crown'?'CROWN':'HUNTER'):r.kind==='it'?(mode==='infection'?'INFECTED':'IT'):'RUN';}
+  else if(mode==='crown'&&p.id===this.crown){color='#ffd477';tag='CROWN'}
+  else if(mode==='crown'&&you.id===this.crown){color='#ff9790';tag='HUNTER'}
+  else if(mode!=='hunt'&&mode!=='crown'&&this.isHunter(p)){color='#ff9790';tag=mode==='infection'?'INFECTED':'IT'}
+  else if(this.onlineActive?p.netMarker==='target':this.canTag(you,p)){color='#ffd477';tag='TARGET'}
+  if(playing){p.label.setText(tag?text+' · '+tag:text).setPosition(x,py-43);if(p.labelColor!==color){p.label.setColor(color);p.labelColor=color}}
+  p.label.setVisible(playing);
  }
- drawIndicators(){this.markers.clear();if(state==='menu'||state==='help')return;let p=this.players[0];if(!p)return;
-  let enemies=this.onlineActive?this.players.filter(q=>q.netMarker==='target'):this.targetsFor(p);let arr=enemies.map(q=>({q,a:Math.atan2(q.y-p.y,q.x-p.x)})).sort((a,b)=>a.a-b.a);
-  // Spread nearly overlapping bearings just enough to keep all colours readable.
-  for(let i=1;i<arr.length;i++)if(arr[i].a-arr[i-1].a<.20)arr[i].a=arr[i-1].a+.20;
-  for(let q of arr){let a=q.a,dx=Math.cos(a),dy=Math.sin(a),r=28,ox=p.x+dx*r,oy=p.y+dy*r,px=-dy,py=dx;
-   let pts=[{x:ox+dx*7,y:oy+dy*7},{x:ox-dx*5+px*4.3,y:oy-dy*5+py*4.3},{x:ox-dx*2,y:oy-dy*2},{x:ox-dx*5-px*4.3,y:oy-dy*5-py*4.3}];
-   this.markers.lineStyle(1.6,0x303b36,.95);this.markers.strokePoints(pts,true);this.markers.fillStyle(q.q.c.light,.98);this.markers.fillPoints(pts,true);
-  }
+ drawIndicators(){
+  this.markers.clear();if(state==='menu'||state==='help')return;let p=this.players[0];if(!p)return;
+  let targets=this.onlineActive?this.players.filter(q=>q.netMarker==='target'):this.targetsFor(p);
+  // A single small arrow is enough to guide pursuit; the minimap shows the other targets.
+  let q=targets.slice().sort((a,b)=>dist(p.x,p.y,a.x,a.y)-dist(p.x,p.y,b.x,b.y))[0];
+  if(!q||dist(p.x,p.y,q.x,q.y)<48)return;
+  let a=Math.atan2(q.y-p.y,q.x-p.x),dx=Math.cos(a),dy=Math.sin(a),x=p.x+(p.renderDx||0),y=p.y+(p.renderDy||0),r=28,ox=x+dx*r,oy=y+dy*r,px=-dy,py=dx;
+  let pts=[{x:ox+dx*7,y:oy+dy*7},{x:ox-dx*5+px*4.3,y:oy-dy*5+py*4.3},{x:ox-dx*2,y:oy-dy*2},{x:ox-dx*5-px*4.3,y:oy-dy*5-py*4.3}];
+  this.markers.lineStyle(1.8,0x172124,.95);this.markers.strokePoints(pts,true);this.markers.fillStyle(ROLE_COLORS.target,.95);this.markers.fillPoints(pts,true);
  }
  isInCamera(x,y,pad=120){let v=this.cam.worldView;return x>=v.x-pad&&x<=v.right+pad&&y>=v.y-pad&&y<=v.bottom+pad}
  drawWorld(dt){
@@ -191,14 +234,14 @@ class Cave extends Phaser.Scene{
  update(time,delta){let dt=Math.min(delta/1000,.09);this.clock+=dt;
   if(this.onlineActive&&Online.inMatch){Online.frame(this,dt);press.clear();return}
   if(state==='play'){
-   if(this.countdown>0){this.countdown=Math.max(0,this.countdown-dt);let n=Math.ceil(this.countdown);if(n!==this.countShown){this.countShown=n;if(n>0){$('toast').textContent=String(n);fx('count')}else{$('toast').classList.remove('counting');showToast('GO!');fx('go')}}this.drawWorld(dt);press.clear();return;}
+   if(this.countdown>0){this.countdown=Math.max(0,this.countdown-dt);let n=Math.ceil(this.countdown);if(n!==this.countShown){this.countShown=n;if(n>0){$('toast-main').textContent=String(n);fx('count')}else{$('toast').classList.remove('counting');showToast('GO!',this.roleInfo().action,1100);fx('go')}}this.drawWorld(dt);press.clear();return;}
    if(this.huntReset>0){this.huntReset-=dt;this.drawWorld(dt);if(this.huntReset<=0){if(this.huntWinner!==null&&this.huntWinner!==undefined){this.hud();finish(this)}else this.resetHuntRound();}press.clear();return}
    if(this.hitstop>0){this.hitstop-=dt;this.drawWorld(dt*.1);press.clear();return}
    if(this.config.mode!=='hunt')this.remaining=Math.max(0,this.remaining-dt);this.matchClock+=dt;
    for(let p of this.players){if(this.isHunter(p)&&this.config.mode!=='hunt')p.chase+=dt;if(this.config.mode==='infection'&&!p.infected)p.survival+=dt;if(this.config.mode==='crown'&&p.id===this.crown)p.crown+=dt;let input=p.id===0?this.human():this.brain(p,dt);this.move(p,input,dt)}
    this.processTags();this.scoreProximity(dt);let p=this.players[0];this.anchor.setPosition(p.x,p.y);this.hudAt-=dt;if(this.hudAt<=0){this.hudAt=.11;this.hud()}if(this.config.mode!=='hunt'&&this.remaining<=0){this.hud();finish(this)}
-  }else if(state==='menu'||state==='help'){let r=this.demoRoom??rooms[0];this.anchor.setPosition(r.x-120+Math.sin(this.clock*.15)*65,r.y+Math.cos(this.clock*.12)*52);for(let p of this.players){let a=this.clock*.4+p.id*2,dx=Math.cos(a),dy=Math.sin(a);if(!solid(p.x+dx*20,p.y+dy*20,0)){p.x+=dx*dt*14;p.y+=dy*dt*14;p.dirx=dx;p.diry=dy;p.walk+=dt*1.5}}}
-  if(state!=='paused'&&state!=='ended')this.drawWorld(dt);press.clear();
+  }else if(state==='menu'||(state==='help'&&helpFrom==='menu')){let r=this.demoRoom??rooms[0];this.anchor.setPosition(r.x-120+Math.sin(this.clock*.15)*65,r.y+Math.cos(this.clock*.12)*52);for(let p of this.players){let a=this.clock*.4+p.id*2,dx=Math.cos(a),dy=Math.sin(a);if(!solid(p.x+dx*20,p.y+dy*20,0)){p.x+=dx*dt*14;p.y+=dy*dt*14;p.dirx=dx;p.diry=dy;p.walk+=dt*1.5}}}
+  if(state!=='paused'&&state!=='ended'&&!(state==='help'&&helpFrom==='play'))this.drawWorld(dt);press.clear();
  }
 }
 for(let name of Object.getOwnPropertyNames(MatchRules.prototype)){if(name!=='constructor')Object.defineProperty(Cave.prototype,name,Object.getOwnPropertyDescriptor(MatchRules.prototype,name));}

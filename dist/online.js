@@ -124,8 +124,8 @@ const Online={
   if(reset){scene.anchor.setPosition(p.x,p.y);scene.cam.centerOn(p.x,p.y)}
   if(!force){for(let e of snap.events||[]){if(e.seq<=this.lastEvent)continue;if(e.type==='tag'){let h=scene.players[e.h],t=scene.players[e.t];if(e.x!==undefined){scene.emit(e.x,e.y,'tag',48,1.15,h.c.light);scene.emit(e.x,e.y,'tag',27,1,t.c.light);scene.emit(e.x,e.y,'tag',17,1.5,0xefe1bb)}scene.tagEvent(h,t)}else if(e.type==='near'){let q=scene.players[e.p];if(q&&e.x!==undefined)scene.emit(e.x,e.y,'near',24,1.3,q.c.light);if(q)scene.nearEvent(q)}}}
   this.lastEvent=Math.max(this.lastEvent,snap.eventSeq??0,...(snap.events||[]).map(e=>e.seq));
-  if(snap.countdown>0){let n=Math.ceil(snap.countdown);if(scene.countShown!==n){clearTimeout(toastTimer);$('toast').classList.add('show','counting');$('toast').textContent=String(n);scene.countShown=n;fx('count')}}
-  else if(scene.countShown>0&&!snap.ended){scene.countShown=0;$('toast').classList.remove('counting');showToast('GO!');fx('go')}
+  if(snap.countdown>0){let n=Math.ceil(snap.countdown);if(scene.countShown!==n){clearTimeout(toastTimer);$('toast').classList.add('show','counting');$('toast-main').textContent=String(n);let role=scene.roleInfo();$('toast-detail').textContent=role.title+' — '+role.action;scene.countShown=n;fx('count')}}
+  else if(scene.countShown>0&&!snap.ended){scene.countShown=0;$('toast').classList.remove('counting');showToast('GO!',scene.roleInfo().action,1100);fx('go')}
  },
  frame(scene,dt){
   let p=scene.players[0],snap=this.snapshot;if(!p||!snap)return;
