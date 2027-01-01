@@ -114,8 +114,8 @@ const Online={
    if(q.id!==0&&q.x!==undefined){
     p.netX=q.x;p.netY=q.y;p.netZ=q.z;p.netWalk=q.walk;p.vx=q.vx;p.vy=q.vy;p.vz=q.vz;p.dirx=q.dirx;p.diry=q.diry;
     if(reset||!visibleBefore||!q.visible||Math.hypot(q.x-p.x,q.y-p.y)>240){p.x=q.x;p.y=q.y;p.z=q.z;p.walk=q.walk}
-    if(q.visible&&!reset&&visibleBefore){if(p.dive>0&&!p.previousDive)scene.emit(p.x,p.y,'dive',18,1.1,p.c.light);if(p.z>0&&q.z===0)scene.emit(p.x,p.y,water(p.x,p.y)?'water':'land',10);}
-    p.previousDive=q.dive>0;
+    if(q.visible&&!reset&&visibleBefore){if(p.dive>0&&!p.previousDive){scene.emit(p.x,p.y,'dive',18,1.1,p.c.light);AudioMix.nearby('dive',p,scene.players[0])}if(p.previousZ>0&&q.z===0){let wet=water(q.x,q.y);scene.emit(p.x,p.y,wet?'water':'land',10);AudioMix.nearby(wet?'splash':'land',p,scene.players[0]);}if(q.wasWet&&!p.previousWet)AudioMix.nearby('splash',p,scene.players[0]);}
+    p.previousDive=q.dive>0;p.previousWet=!!q.wasWet;p.previousZ=q.z;
    }
   }
   p.bot=false;this.seq=Math.max(this.seq,snap.ack);this.pending=this.pending.filter(i=>i.seq>snap.ack&&i.round===snap.round);

@@ -8,7 +8,7 @@ const {createMatch,configFor,minimumPlayers,arenaFor,neutral,contextFor}=require
 const ROOT=path.resolve(__dirname,'../dist');
 const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_ROOMS=100, RECONNECT_MS=90000;
-const TYPES={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.txt':'text/plain; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml'};
+const TYPES={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.txt':'text/plain; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.mp3':'audio/mpeg'};
 function makeServer(){
  const rooms=new Map(),sessions=new Map();
  const request=(req,res)=>{
